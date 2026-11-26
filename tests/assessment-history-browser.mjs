@@ -18,7 +18,10 @@ await page.route('**/api/**', route => {
  const path = new URL(route.request().url()).pathname;
  let body = { items: [] };
  if (path.endsWith('/assessment-settings')) body = { effectiveEnabled: true };
- if (path.endsWith('/students')) body = { items: [{ sk: 'reader', name: 'Sample reader', age: 8, className: '3', consent: { status: 'GRANTED' } }] };
+ if (path.endsWith('/students')) body = { items: [
+  { sk: 'older-reader', name: 'Older reader', age: 9, className: '4', createdAt: '2026-10-20T09:30:00Z', consent: { status: 'GRANTED' } },
+  { sk: 'reader', name: 'Sample reader', age: 8, className: '3', createdAt: '2026-10-24T09:30:00Z', consent: { status: 'GRANTED' } }
+ ] };
  if (path.endsWith('/assessments')) {
   if (historyFails) { historyFails = false; return route.fulfill({ status: 503, json: { error: 'Temporary history failure' } }); }
   body = { items: [assessment] };
@@ -62,9 +65,20 @@ try {
   const { session } = await import('/api.js'); session.org = 'org'; session.me = { memberships: [{ orgId: 'org', role: 'VIEWER' }] };
   const { students } = await import('/features/assessment.js'); const root = document.querySelector('#app'); root.replaceChildren(); await students(root);
  });
- await page.getByRole('button', { name: 'Assessment history', exact: true }).click();
+ assert.equal(await page.locator('.student-row').first().locator('th[scope="row"]').textContent(), 'Sample reader');
+ const studentToggle = page.getByRole('button', { name: 'Sample reader', exact: true });
+ assert.equal(await studentToggle.getAttribute('aria-expanded'), 'false');
+ await studentToggle.click();
+ assert.equal(await studentToggle.getAttribute('aria-expanded'), 'true');
+ assert.equal(await page.getByRole('button', { name: 'Hide assessment history' }).getAttribute('aria-expanded'), 'true');
+ await page.getByRole('alert').filter({ hasText: 'Temporary history failure' }).waitFor();
  await page.getByRole('button', { name: 'Retry loading history' }).click();
  await page.getByText('82.5%', { exact: true }).waitFor();
+ await studentToggle.click();
+ assert.equal(await page.locator('.student-history-row:visible').count(), 0);
+ assert.equal(await studentToggle.getAttribute('aria-expanded'), 'false');
+ await page.locator('.student-row').first().getByRole('button', { name: 'Assessment history', exact: true }).click();
+ assert.equal(await studentToggle.getAttribute('aria-expanded'), 'true');
  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
  await page.getByRole('button', { name: 'Play recording' }).click();
  await page.getByRole('button', { name: 'Play recording' }).click();

@@ -2,7 +2,7 @@ import { assessmentCard } from "./assessment-card.js";
 import { editStudent, deleteStudent } from "./student-management.js";
 import { readingSession } from "./recorder.js";
 import { allStudents, api, session } from "../api.js";
-import { el, dataEl, field, select, form, action, message } from "../ui.js";
+import { el, dataEl, field, select, searchableSchoolSelect, form, action, message } from "../ui.js";
 export async function students(root) {
   const processing = await api("/tenant/assessment-settings");
   session.assessmentProcessing = processing;
@@ -11,6 +11,7 @@ export async function students(root) {
     el("h1", role === "ASSESSOR" ? "Start with your student" : "Students"),
     el("p", role === "ASSESSOR" ? "Add a student or choose an existing student to record their reading." : "View students, filter by school name, and review their reading history."));
   const { items } = await allStudents();
+  items.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
   const filters = el("div", undefined, { class: "student-filters" });
   const search = field(filters, "studentSearch", "Find a student", "", "search", false);
   search.placeholder = "Search by name or school";
@@ -33,36 +34,46 @@ export async function students(root) {
     const table = el("table", undefined, { class: "review-table student-table" });
     table.append(el("caption", "Students and assessment history"));
     const head = el("thead"), headings = el("tr");
-    for (const label of ["Student name", "Age", "Class", "School", "Authorization", "Actions"])
+    for (const label of ["Student name", "Age", "Gender", "Class", "School", "Authorization", "Actions"])
       headings.append(el("th", label, { scope: "col" }));
     head.append(headings); table.append(head);
     const body = el("tbody");
     table.append(body); scroll.append(table); list.append(scroll);
     for (const [index, s] of visible.entries()) {
       const row = el("tr", undefined, { class: "student-row" });
-      row.append(dataEl("th", s.name, { scope: "row" }), el("td", s.age ?? "—"), dataEl("td", s.className), s.schoolName ? dataEl("td", s.schoolName) : el("td", "School not recorded"));
+      const nameCell = el("th", undefined, { scope: "row" });
+      const nameToggle = action(s.name, () => toggleHistory());
+      nameToggle.className = "student-disclosure";
+      nameToggle.setAttribute("translate", "no");
+      nameCell.append(nameToggle);
+      row.append(nameCell, el("td", s.age ?? "—"), el("td", ({ FEMALE: "Female", MALE: "Male", OTHER: "Other", PREFER_NOT_TO_SAY: "Prefer not to say" })[s.gender] || "—"), dataEl("td", s.className), s.schoolName ? dataEl("td", s.schoolName) : el("td", "School not recorded"));
       const authorized = s.consent?.status === "GRANTED";
       row.append(el("td", authorized ? "Ready for reading" : "Guardian authorization required", { class: authorized ? "student-ready" : "student-pending" }));
       const actions = el("td", undefined, { class: "student-actions" });
       row.append(actions);
       const detail = el("tr", undefined, { class: "student-history-row" });
       detail.hidden = true;
-      const cell = el("td", undefined, { colspan: "6" });
+      const cell = el("td", undefined, { colspan: "7" });
       const panel = el("section", undefined, { id: `student-history-${index}`, "aria-label": `${s.name}: assessment history` });
       panel.append(el("h2", `${s.name}: assessment history`));
       const content = el("div");
       panel.append(content); cell.append(panel); detail.append(cell);
       let loaded = false;
-      const past = action("Assessment history", async () => {
+      async function toggleHistory() {
         detail.hidden = !detail.hidden;
-        past.setAttribute("aria-expanded", String(!detail.hidden));
+        const expanded = String(!detail.hidden);
+        nameToggle.setAttribute("aria-expanded", expanded);
+        past.setAttribute("aria-expanded", expanded);
         past.textContent = detail.hidden ? "Assessment history" : "Hide assessment history";
         if (detail.hidden) content.querySelectorAll("audio").forEach(audio => audio.pause());
         else if (!loaded) loaded = await assessmentHistory(content, s);
-      });
+      }
+      const past = action("Assessment history", toggleHistory);
       past.className = "quiet-button";
       past.setAttribute("aria-expanded", "false");
       past.setAttribute("aria-controls", panel.id);
+      nameToggle.setAttribute("aria-expanded", "false");
+      nameToggle.setAttribute("aria-controls", panel.id);
       actions.append(past);
       if (role === "ASSESSOR") {
         const back = async () => { root.replaceChildren(); await students(root); };
@@ -91,7 +102,7 @@ export async function students(root) {
     "Add student with authorization",
     async (d) => {
       await api("/tenant/students", "POST", {
-        student: { formVersion: "student-v3", name: d.name, age: Number(d.age), className: d.className, schoolId: d.schoolId, email: d.email.trim(), mobile: d.mobile.trim() },
+        student: { formVersion: "student-v3", name: d.name, age: Number(d.age), gender: d.gender, className: d.className, schoolId: d.schoolId, email: d.email.trim(), mobile: d.mobile.trim() },
         consent: {
           guardianName: d.guardianName,
           relationship: d.relationship,
@@ -108,14 +119,15 @@ export async function students(root) {
   );
   f.setAttribute("aria-label", "New student details");
   field(f, "name", "Student name");
-  field(f, "email", "Email address (optional)", "", "email", false).maxLength = 254;
-  field(f, "mobile", "Mobile number (optional)", "", "tel", false).maxLength = 30;
+  select(f, "gender", "Gender (optional)", [["", "Select gender"], ["FEMALE", "Female"], ["MALE", "Male"], ["OTHER", "Other"], ["PREFER_NOT_TO_SAY", "Prefer not to say"]]);
   const age = select(f, "age", "Age", [["", "Select age"], ...Array.from({ length: 12 }, (_, i) => [String(i + 4), String(i + 4)])]);
   age.required = true; age.setAttribute("aria-label", "Age");
   const className = select(f, "className", "Class", [["", "Select class"], ...["2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"].map((label, i) => [String(i + 2), label])]);
   className.required = true; className.setAttribute("aria-label", "Class");
-  const school = select(f, "schoolId", "School", [["", "Select school"], ...schools.map(s => [s.sk, `${s.name} — ${s.block}, ${s.district}, ${s.state}`, true])]);
+  const school = searchableSchoolSelect(f, [["", "Select school"], ...schools.map(s => [s.sk, `${s.name} — ${s.block}, ${s.district}, ${s.state}`, true])]);
   school.required = true; school.setAttribute("aria-label", "School");
+  field(f, "email", "Email address (optional)", "", "email", false).maxLength = 254;
+  field(f, "mobile", "Mobile number (optional)", "", "tel", false).maxLength = 30;
   f.append(
     el(
       "p",

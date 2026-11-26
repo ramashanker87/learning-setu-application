@@ -69,3 +69,68 @@ func TestSchoolsAuthorizationAndIsolation(t *testing.T) {
 		t.Fatal("stale administrator write accepted", err)
 	}
 }
+
+func TestSchoolEditAndDeleteProtectLinkedStudents(t *testing.T) {
+	a, _, _ := fixture(t)
+	ctx := context.Background()
+	adminUser, teacherUser := identity.Accounts[2], identity.Accounts[4]
+	tenant := active(t, a, adminUser)
+	teacher := teacherTenant(t, a, tenant)
+	school, err := a.CreateSchool(ctx, adminUser, tenant, Doc{"name": "Old School", "block": "B", "district": "D", "state": "S"})
+	must(t, err)
+	id := s(school, "sk")
+	input := Doc{"name": "Renamed School", "block": "New Block", "district": "D", "state": "S"}
+	if _, err := a.UpdateSchool(ctx, teacherUser, teacher, id, input); status(err) != 403 {
+		t.Fatal("teacher edited school")
+	}
+	if err := a.DeleteSchool(ctx, teacherUser, teacher, id); status(err) != 403 {
+		t.Fatal("teacher deleted school")
+	}
+	if _, err := a.UpdateSchool(ctx, adminUser, tenant, id, Doc{"name": " ", "block": "B", "district": "D", "state": "S"}); status(err) != 422 {
+		t.Fatal("invalid school edit accepted")
+	}
+	updated, err := a.UpdateSchool(ctx, adminUser, tenant, id, input)
+	must(t, err)
+	if s(updated, "name") != "Renamed School" || s(updated, "block") != "New Block" || s(updated, "sk") != id {
+		t.Fatal("school edit did not preserve identity and update fields")
+	}
+	student, err := a.CreateStudent(ctx, teacherUser, teacher, Doc{"student": Doc{"name": "Reader", "age": 8, "className": "3", "schoolId": id}, "consent": consent()})
+	must(t, err)
+	_, err = a.UpdateSchool(ctx, adminUser, tenant, id, Doc{"name": "Final School", "block": "New Block", "district": "D", "state": "S"})
+	must(t, err)
+	current, err := a.Student(ctx, tenant, s(student, "sk"))
+	must(t, err)
+	if s(current, "schoolName") != "Final School" {
+		t.Fatal("student did not show current school name")
+	}
+	progress, err := a.ReadingProgress(ctx, tenant, "english", "30")
+	must(t, err)
+	learners := progress["students"].([]Doc)
+	if len(learners) != 1 || s(learners[0], "schoolName") != "Final School" {
+		t.Fatal("progress did not show current school name")
+	}
+	if err := a.DeleteSchool(ctx, adminUser, tenant, id); status(err) != 409 {
+		t.Fatal("linked school was deleted")
+	}
+	if _, err := a.school(ctx, tenant, id); err != nil {
+		t.Fatal("blocked deletion left the school unavailable", err)
+	}
+	other, err := a.CreateSchool(ctx, adminUser, tenant, Doc{"name": "Other School", "block": "B", "district": "D", "state": "S"})
+	must(t, err)
+	_, err = a.Privacy(ctx, teacherUser, teacher, Doc{"kind": "correct", "studentId": student["sk"], "correction": Doc{"name": "Reader", "age": 8, "className": "3", "schoolId": other["sk"]}})
+	must(t, err)
+	must(t, a.DeleteSchool(ctx, adminUser, tenant, id))
+	if _, err := a.organizationSchool(ctx, tenant, id); status(err) != 404 {
+		t.Fatal("deleted school remains accessible")
+	}
+	if _, err := a.UpdateSchool(ctx, adminUser, tenant, id, input); status(err) != 404 {
+		t.Fatal("deleted school could be edited")
+	}
+	foreign := active(t, a, identity.Accounts[3])
+	if _, err := a.UpdateSchool(ctx, identity.Accounts[3], foreign, s(other, "sk"), input); status(err) != 404 {
+		t.Fatal("school edit crossed organizations")
+	}
+	if err := a.DeleteSchool(ctx, identity.Accounts[3], foreign, s(other, "sk")); status(err) != 404 {
+		t.Fatal("school deletion crossed organizations")
+	}
+}

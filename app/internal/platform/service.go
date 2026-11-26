@@ -263,6 +263,12 @@ func validateConsent(d Doc) error {
 	return nil
 }
 func validateStudent(d Doc) error {
+	if gender, present := d["gender"]; present {
+		value, ok := gender.(string)
+		if !ok || (value != "" && !contains(value, "FEMALE", "MALE", "OTHER", "PREFER_NOT_TO_SAY")) {
+			return fail(422, "Select a valid gender or leave it blank")
+		}
+	}
 	for _, key := range []string{"email", "mobile"} {
 		if value, present := d[key]; present {
 			if _, ok := value.(string); !ok {

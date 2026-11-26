@@ -19,11 +19,12 @@ func TestNewStudentFieldsAndDeclaration(t *testing.T) {
 		fields["formVersion"] = "student-v2"
 		fields["schoolName"] = "Forged school name"
 		fields["schoolId"] = "test-school"
+		fields["gender"] = "FEMALE"
 		student, err := a.CreateStudent(ctx, identity.Accounts[4], teacherTenant(t, a, tenant), Doc{"student": fields, "consent": c})
 		must(t, err)
 		stored, err := r.Get(ctx, tenant.Table, "STUDENT", s(student, "sk"))
 		must(t, err)
-		if s(stored, "schoolName") != "Test School" || s(m(stored, "consent"), "verificationMethod") != "staff_declaration" {
+		if s(stored, "schoolName") != "Test School" || s(stored, "gender") != "FEMALE" || s(m(stored, "consent"), "verificationMethod") != "staff_declaration" {
 			t.Fatal("school or declaration missing")
 		}
 		if _, exists := m(stored, "consent")["evidenceReference"]; exists {
@@ -38,6 +39,11 @@ func TestNewStudentFieldsAndDeclaration(t *testing.T) {
 	}
 	if validateStudent(Doc{"name": "Test", "age": 9, "className": "4", "formVersion": "student-v2"}) == nil {
 		t.Fatal("new form without school accepted")
+	}
+	for _, gender := range []any{"invalid", 1, nil} {
+		if validateStudent(Doc{"name": "Test", "age": 9, "className": "4", "gender": gender}) == nil {
+			t.Fatal("invalid gender accepted", gender)
+		}
 	}
 	c["authorityVerified"] = false
 	if validateConsent(c) == nil {

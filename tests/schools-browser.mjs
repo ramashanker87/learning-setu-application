@@ -57,6 +57,25 @@ try {
   await page.getByRole("button", { name: "Students", exact: true }).click();
   await page.evaluate(token => sessionStorage.setItem("setu-token", token), admin); await page.reload();
   await page.getByRole("button", { name: "Schools", exact: true }).click();
+  await page.getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) }).getByRole("button", { name: "Edit school" }).click();
+  const renamed = name + " updated";
+  await page.getByLabel("School name", { exact: true }).fill(renamed);
+  await page.getByRole("button", { name: "Save school changes" }).click();
+  await page.getByRole("rowheader", { name: renamed, exact: true }).waitFor();
+  await page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: renamed, exact: true }) }).getByRole("button", { name: "Delete school", exact: true }).click();
+  await page.getByLabel("Type the school name to confirm").fill(renamed);
+  await page.getByRole("button", { name: "Delete school permanently" }).click();
+  await page.locator("#message").filter({ hasText: "Ask a teacher to move or delete students linked to this school before deleting it" }).waitFor();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  const unused = "Unused School " + Date.now();
+  for (const [key, value] of Object.entries({ name: unused, block: "B", district: "D", state: "S" }))
+    await page.locator('form [name="' + key + '"]').fill(value);
+  await page.getByRole("button", { name: "Add school", exact: true }).click();
+  await page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: unused, exact: true }) }).getByRole("button", { name: "Delete school", exact: true }).click();
+  await page.getByLabel("Type the school name to confirm").fill(unused);
+  await page.getByRole("button", { name: "Delete school permanently" }).click();
+  await page.getByText("School deleted.", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("rowheader", { name: unused, exact: true }).count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);

@@ -13,33 +13,34 @@ Search snippets and older Sarvam pages can show different prices. The estimates 
 ## Formula and examples
 
 ```text
-Monthly audio minutes = students × assessments per student per month × average recording minutes
-Estimated Sarvam usage cost (INR) = monthly audio minutes × 0.49
-Planning allowance = estimated usage cost × 1.10
+Monthly assessments = active students (one per student)
+Monthly audio minutes = active students × average recording minutes
+Estimated Sarvam cost = monthly audio minutes × ₹0.49
+Cost with 10% allowance = estimated Sarvam cost × 1.10
 ```
 
 The 10% allowance is our budgeting assumption for extra recordings/reprocessing, not a Sarvam surcharge. Count all submitted audio duration, including silence; do not use the time spent in the website or the number of teacher accounts as billable audio.
 
-Assume **four assessments per student per month**, averaging **two minutes each**:
+Assume **one assessment per active student each month**, with an average recording of **one minute**. This means the monthly assessment count and audio minutes each equal the active student count:
 
-| Active students | Assessments/month | Audio minutes/month | Audio hours/month | Sarvam estimate | With 10% allowance |
-|---:|---:|---:|---:|---:|---:|
-| 100 | 400 | 800 | 13.33 | ₹392 | ₹431.20 |
-| 500 | 2,000 | 4,000 | 66.67 | ₹1,960 | ₹2,156 |
-| 1,000 | 4,000 | 8,000 | 133.33 | ₹3,920 | ₹4,312 |
-| 5,000 | 20,000 | 40,000 | 666.67 | ₹19,600 | ₹21,560 |
-| 10,000 | 40,000 | 80,000 | 1,333.33 | ₹39,200 | ₹43,120 |
+| Active students | Assessments/month | Audio minutes/month | Sarvam estimate | With 10% allowance |
+|---:|---:|---:|---:|---:|
+| 100 | 100 | 100 | ₹49 | ₹53.90 |
+| 500 | 500 | 500 | ₹245 | ₹269.50 |
+| 1,000 | 1,000 | 1,000 | ₹490 | ₹539 |
+| 5,000 | 5,000 | 5,000 | ₹2,450 | ₹2,695 |
+| 10,000 | 10,000 | 10,000 | ₹4,900 | ₹5,390 |
 
-For **1,000 students and four assessments each**, recording duration makes this difference:
+For **1,000 students with one assessment each**, the average recording length changes the estimate as follows:
 
 | Average recording | Audio minutes/month | Sarvam estimate |
 |---:|---:|---:|
-| 1 minute | 4,000 | ₹1,960 |
-| 2 minutes | 8,000 | ₹3,920 |
-| 3 minutes | 12,000 | ₹5,880 |
-| 5 minutes | 20,000 | ₹9,800 |
+| 1 minute | 1,000 | ₹490 |
+| 2 minutes | 2,000 | ₹980 |
+| 3 minutes | 3,000 | ₹1,470 |
+| 5 minutes | 5,000 | ₹2,450 |
 
-One two-minute recording costs approximately **₹0.98** at the assumed rate. Ten schools with 100 active students each, four two-minute assessments per student, have the same estimated total as the 1,000-student row: **₹3,920/month**, or **₹4,312 with the allowance**, before taxes and AWS.
+A one-minute recording costs approximately **₹0.49** at the assumed rate. Ten schools with 100 active students each, with each student completing one assessment lasting one minute, have the same estimated total as the 1,000-student row: **₹490/month**, or **₹539 with the allowance**, before taxes and AWS.
 
 These estimates exclude free credits and negotiated discounts. Failed calls, retried processing and minimum billing increments may be treated differently by the provider; reconcile with actual charged minutes rather than assuming every failed request is free. The adapter persists job progress to avoid unnecessary duplicate jobs, but new recordings and intentional reprocessing can increase usage. Budget for credit purchases separately from consumption if a minimum top-up applies.
 
@@ -67,12 +68,12 @@ Use the [AWS Pricing Calculator](https://calculator.aws/) with **Asia Pacific (M
 
 ```text
 Monthly system budget = AWS estimate + Sarvam audio usage + SMTP/other provider charges + applicable taxes
-Example for 1,000 students = AWS estimate + ₹3,920 Sarvam usage + other charges/taxes
-With the transcription allowance = AWS estimate + ₹4,312 + other charges/taxes
+Example for 1,000 students = AWS estimate + ₹490 Sarvam usage + other charges/taxes
+With the transcription allowance = AWS estimate + ₹539 + other charges/taxes
 ```
 
 ## Refine the estimate after launch
 
-At month end, record active students, assessment count, total submitted audio minutes, repeat recordings, actual Sarvam charges and AWS Cost Explorer totals. Compare actual duration with the two-minute assumption and adjust the next month's forecast. Keep AWS service costs separate so idle infrastructure is visible. Set account spending alerts and monitor Sarvam credit balance before peak assessment periods.
+At month end, record active students, assessment count, total submitted audio minutes, repeat recordings, actual Sarvam charges and AWS Cost Explorer totals. Compare actual duration with the one-minute assumption and adjust the next month's forecast. Keep AWS service costs separate so idle infrastructure is visible. Set account spending alerts and monitor Sarvam credit balance before peak assessment periods.
 
 Recording duration is bounded by application configuration (default maximum 300 seconds), but the scenario tables use averages. More schools increase organization storage/administration; transcription cost grows with total audio submitted across all organizations, not school count alone. While integrations remain disabled and no transcription requests are made, this application generates no Sarvam audio usage; AWS resources still run.

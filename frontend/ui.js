@@ -62,6 +62,80 @@ export function select(parent, name, label, options, value) {
   parent.append(l);
   return n;
 }
+export function searchableSchoolSelect(parent, options, value) {
+  const label = el("label", "School");
+  const wrapper = el("div", undefined, { class: "school-combobox" });
+  const list = el("div", undefined, { class: "school-options", role: "listbox" });
+  const input = el("input", undefined, {
+    type: "text", role: "combobox", autocomplete: "off", placeholder: options.find(([id]) => !id)?.[1] || "Select school",
+    "aria-autocomplete": "list", "aria-expanded": "false", "aria-label": "School",
+  });
+  const schoolId = el("input", undefined, { type: "hidden", name: "schoolId" });
+  const choices = options.filter(([id]) => id);
+  const selected = choices.find(([id]) => id === value);
+  if (selected) { input.value = selected[1]; schoolId.value = selected[0]; }
+  const listId = `school-options-${Math.random().toString(36).slice(2)}`;
+  list.id = listId;
+  input.setAttribute("aria-controls", listId);
+  list.hidden = true;
+  let active = 0;
+  let visible = [];
+  function close() {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function choose(choice) {
+    schoolId.value = choice[0];
+    input.value = choice[1];
+    input.setCustomValidity("");
+    input.focus();
+    close();
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function render(query = "") {
+    visible = choices.filter(([, text]) => text.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    active = 0;
+    list.replaceChildren(...visible.map((choice, index) => {
+      const option = el("button", choice[1], { type: "button", role: "option", id: `${listId}-${index}`, translate: "no" });
+      option.setAttribute("aria-selected", String(choice[0] === schoolId.value));
+      option.addEventListener("mousedown", event => event.preventDefault());
+      option.addEventListener("click", () => choose(choice));
+      return option;
+    }));
+    if (!visible.length) list.append(el("p", "No schools found"));
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    if (visible.length) input.setAttribute("aria-activedescendant", `${listId}-${active}`);
+    else input.removeAttribute("aria-activedescendant");
+  }
+  input.addEventListener("focus", () => render());
+  input.addEventListener("input", () => {
+    schoolId.value = "";
+    input.setCustomValidity(input.value ? "Select a school from the list." : "");
+    render(input.value.trim());
+  });
+  input.addEventListener("keydown", event => {
+    if (event.key === "Escape") { close(); return; }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (list.hidden) render();
+      else if (visible.length) active = (active + (event.key === "ArrowDown" ? 1 : -1) + visible.length) % visible.length;
+      if (visible.length) input.setAttribute("aria-activedescendant", `${listId}-${active}`);
+    } else if (event.key === "Enter" && !list.hidden) {
+      event.preventDefault();
+      if (visible.length) choose(visible[active]);
+    }
+  });
+  wrapper.addEventListener("focusout", event => {
+    if (!wrapper.contains(event.relatedTarget)) close();
+  });
+  input.id = `${listId}-input`;
+  label.htmlFor = input.id;
+  wrapper.append(input, schoolId, list);
+  parent.append(label, wrapper);
+  return input;
+}
 export function form(parent, submit, callback) {
   const f = el("form");
   f.addEventListener("submit", async (e) => {

@@ -217,18 +217,38 @@ func (a *Service) Handler() http.Handler {
 	register("POST /api/tenant/schools", func(ctx context.Context, u identity.User, t Tenant, r *http.Request, d Doc) (any, error) {
 		return a.CreateSchool(ctx, u, t, d)
 	})
+	register("PUT /api/tenant/schools/{id}", func(ctx context.Context, u identity.User, t Tenant, r *http.Request, d Doc) (any, error) {
+		return a.UpdateSchool(ctx, u, t, r.PathValue("id"), d)
+	})
+	register("DELETE /api/tenant/schools/{id}", func(ctx context.Context, u identity.User, t Tenant, r *http.Request, d Doc) (any, error) {
+		return Doc{"deleted": true}, a.DeleteSchool(ctx, u, t, r.PathValue("id"))
+	})
 	register("GET /api/tenant/passages", func(ctx context.Context, u identity.User, t Tenant, r *http.Request, d Doc) (any, error) {
 		return Doc{"items": Passages}, nil
 	})
 	register("GET /api/tenant/students", func(ctx context.Context, u identity.User, t Tenant, r *http.Request, d Doc) (any, error) {
 		items, e := a.Repo.Query(ctx, t.Table, "STUDENT", false)
+		if e != nil {
+			return nil, e
+		}
+		schools, e := a.Schools(ctx, t)
+		if e != nil {
+			return nil, e
+		}
+		names := map[string]string{}
+		for _, school := range schools["items"].([]Doc) {
+			names[s(school, "sk")] = s(school, "name")
+		}
 		out := []Doc{}
 		for _, d := range items {
 			if !b(d, "deleting") && n(d, "expiresAt") > millis() {
+				if name := names[s(d, "schoolId")]; name != "" {
+					d["schoolName"] = name
+				}
 				out = append(out, d)
 			}
 		}
-		return Doc{"items": out}, e
+		return Doc{"items": out}, nil
 	})
 	register("POST /api/tenant/students", func(ctx context.Context, u identity.User, t Tenant, r *http.Request, d Doc) (any, error) {
 		return a.CreateStudent(ctx, u, t, d)

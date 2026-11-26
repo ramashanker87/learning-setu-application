@@ -35,6 +35,13 @@ func (a *Service) Student(ctx context.Context, t Tenant, id string) (Doc, error)
 	if d == nil || s(d, "orgId") != t.ID() || b(d, "deleting") || n(d, "expiresAt") <= millis() {
 		return nil, fail(404, "Student not found")
 	}
+	if s(d, "schoolId") != "" {
+		if school, err := a.Repo.Get(ctx, t.Table, "SCHOOL", s(d, "schoolId")); err != nil {
+			return nil, err
+		} else if school != nil && s(school, "orgId") == t.ID() {
+			d["schoolName"] = school["name"]
+		}
+	}
 	return d, nil
 }
 func (a *Service) CreateStudent(ctx context.Context, u identity.User, t Tenant, input Doc) (Doc, error) {
@@ -62,10 +69,10 @@ func (a *Service) CreateStudent(ctx context.Context, u identity.User, t Tenant, 
 	c["status"] = "GRANTED"
 	c["recordedBy"] = u.Sub
 	c["recordedAt"] = now()
-	student := Doc{"pk": "STUDENT", "sk": uuid.NewString(), "name": d["name"], "age": d["age"], "email": strings.TrimSpace(s(d, "email")), "mobile": strings.TrimSpace(s(d, "mobile")), "className": d["className"], "schoolName": school["name"], "schoolId": school["sk"], "orgId": t.ID(), "createdAt": now(), "consent": c, "expiresAt": millis() + n(t.Org, "retentionDays")*86400000}
+	student := Doc{"pk": "STUDENT", "sk": uuid.NewString(), "name": d["name"], "age": d["age"], "gender": s(d, "gender"), "email": strings.TrimSpace(s(d, "email")), "mobile": strings.TrimSpace(s(d, "mobile")), "className": d["className"], "schoolName": school["name"], "schoolId": school["sk"], "orgId": t.ID(), "createdAt": now(), "consent": c, "expiresAt": millis() + n(t.Org, "retentionDays")*86400000}
 	event := audit(s(student, "sk"), u.Sub, "CONSENT_RECORDED", "")
 	event["decision"] = c
-	writes := append(a.guards(t), store.Put(t.Table, student), store.Put(t.Table, event))
+	writes := append(a.guards(t), store.Write{Table: t.Table, Item: school, Check: true}, store.Put(t.Table, student), store.Put(t.Table, event))
 	return student, a.Repo.Commit(ctx, writes...)
 }
 func (a *Service) Consent(ctx context.Context, u identity.User, t Tenant, id string, c Doc) (Doc, error) {
@@ -261,12 +268,16 @@ func (a *Service) Privacy(ctx context.Context, u identity.User, t Tenant, input 
 			}
 			correction["schoolName"] = school["name"]
 			student["schoolId"] = school["sk"]
+			writes = append(writes, store.Write{Table: t.Table, Item: school, Check: true})
 		}
 		if e = validateStudent(correction); e != nil {
 			return nil, e
 		}
 		for _, key := range []string{"name", "className", "age"} {
 			student[key] = correction[key]
+		}
+		if gender, present := correction["gender"]; present {
+			student["gender"] = gender
 		}
 		for _, key := range []string{"email", "mobile"} {
 			if _, present := correction[key]; present {

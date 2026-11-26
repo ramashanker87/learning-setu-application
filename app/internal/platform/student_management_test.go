@@ -13,12 +13,12 @@ func TestTeacherStudentCorrectionAndDeletion(t *testing.T) {
 	adminUser, teacherUser := identity.Accounts[2], identity.Accounts[4]
 	tenant := active(t, a, adminUser)
 	teacher := teacherTenant(t, a, tenant)
-	studentInput := Doc{"student": Doc{"name": "Original", "age": 8, "className": "3", "schoolId": "test-school"}, "consent": consent()}
+	studentInput := Doc{"student": Doc{"name": "Original", "age": 8, "gender": "MALE", "className": "3", "schoolId": "test-school"}, "consent": consent()}
 	student, err := a.CreateStudent(ctx, identity.Accounts[4], teacher, studentInput)
 	must(t, err)
 	school, err := a.CreateSchool(ctx, adminUser, tenant, Doc{"name": "Updated School", "block": "B", "district": "D", "state": "S"})
 	must(t, err)
-	correction := Doc{"name": "Updated", "age": 9, "className": "4", "schoolId": school["sk"], "schoolName": "Forged"}
+	correction := Doc{"name": "Updated", "age": 9, "gender": "OTHER", "className": "4", "schoolId": school["sk"], "schoolName": "Forged"}
 	request := Doc{"kind": "correct", "studentId": student["sk"], "correction": correction}
 	for _, kind := range []string{"export", "withdraw", "grievance"} {
 		_, err = a.Privacy(ctx, teacherUser, teacher, Doc{"kind": kind, "studentId": student["sk"]})
@@ -49,7 +49,7 @@ func TestTeacherStudentCorrectionAndDeletion(t *testing.T) {
 	}
 	saved, err := a.Student(ctx, tenant, s(student, "sk"))
 	must(t, err)
-	if s(saved, "name") != "Updated" || n(saved, "age") != 9 || s(saved, "className") != "4" || s(saved, "schoolName") != "Updated School" {
+	if s(saved, "name") != "Updated" || n(saved, "age") != 9 || s(saved, "gender") != "OTHER" || s(saved, "className") != "4" || s(saved, "schoolName") != "Updated School" {
 		t.Fatal("correction not applied authoritatively")
 	}
 	if s(m(saved, "consent"), "recordedBy") != teacherUser.Sub || s(m(saved, "consent"), "status") != "GRANTED" {

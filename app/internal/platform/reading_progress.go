@@ -46,9 +46,16 @@ func (a *Service) ReadingProgress(ctx context.Context, t Tenant, language, perio
 		return nil, err
 	}
 	schoolRows := []Doc{}
+	schoolNames := map[string]string{}
 	for _, d := range schools {
 		if s(d, "orgId") == t.ID() {
+			schoolNames[s(d, "sk")] = s(d, "name")
 			schoolRows = append(schoolRows, Doc{"id": d["sk"], "name": d["name"], "block": d["block"], "district": d["district"], "state": d["state"]})
+		}
+	}
+	for _, learner := range learners {
+		if name := schoolNames[s(learner, "schoolId")]; name != "" {
+			learner["schoolName"] = name
 		}
 	}
 	fields := []string{"sk", "orgId", "studentId", "state", "createdAt", "completedAt", "passage.id", "passage.version", "passage.language", "passage.title", "provider", "providerVersion", "scoringVersion", "result.provider", "result.providerVersion", "result.scoringVersion", "result.wordsPerMinute", "result.score.accuracy_score"}

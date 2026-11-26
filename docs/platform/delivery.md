@@ -1,6 +1,12 @@
 # Delivery and verification
 
-## Current release — 25 October 2026
+## Current JSO staging release — 26 November 2026
+
+`learning-setu-staging` in `ap-south-1` runs `20261126-student-form-2` (digest `sha256:3618b5b33793e54ed8f1cf7f1f7796c39a029e3c94c460bb9310cc506f16578e`). The School field searches inside its dropdown, and Gender appears directly after Student name and is stored with the student. The image uses the tested backend and matching frontend from the current working tree, based on the previous runtime image. This working tree contains uncommitted changes beyond the student form; `HEAD` alone does not reproduce the deployed image. Preserve the ECR digest for rollback or source reconciliation.
+
+The full Go suite, local student-form browser test, and live browser test with synthetic API responses passed. CloudFormation reached `UPDATE_COMPLETE`; all three ECS services reported one desired and one running task, with zero failed tasks. The live health endpoint returned `{"status":"ok"}`, and the served assessment and school modules matched the release files. The CloudFormation change set modified only ECS task definitions and services; live stack parameters and data resources were retained.
+
+## English transcription release — 25 October 2026
 
 JSO staging (`learning-setu-staging`, `ap-south-1`) runs `20261025-english-transcribe-1`, image digest `sha256:6fde39ab247fe130bd1bdd6a10ea9558d2128e4493fc00176689fe27a2a1a133`. CloudFormation completed successfully, replacement workers were confirmed running this image, and the HTTPS health endpoint returned `{"status":"ok"}`. Earlier entries below describe their release dates rather than the current image.
 
